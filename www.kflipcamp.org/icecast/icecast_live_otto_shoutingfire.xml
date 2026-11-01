@@ -140,7 +140,9 @@
         <fallback-mount>/shoutingfire</fallback-mount>
         <fallback-override>1</fallback-override>
         <public>1</public>
-       <hidden>0</hidden>
+        <hidden>0</hidden>
+        <!-- Allow Rocket Broadcaster to push metadata updates via GET /admin/metadata -->
+        <allow-url-oob-metadata>1</allow-url-oob-metadata>
    </mount>
 
    <mount>

@@ -15,12 +15,41 @@ optionPanels.pnl_Library.subPanels.pnl_kflipUtils.load = async function (sett) {
     kflipSettings = kfliputilities.settings();
 	ODS('kfliputilities read settings ' + JSON.stringify(kflipSettings));
 	
-	// Output Now Playing checkbox
-    kflipUI.chbOutputNowPlaying.controlClass.checked = kflipSettings.outputNowPlaying;
-    kflipUI.chbOutputNowPlaying.controlClass.localListen(kflipUI.chbOutputNowPlaying, 'change', function () {
-		kflipSettings.outputNowPlaying = kflipUI.chbOutputNowPlaying.controlClass.checked;
-		ODS(`kfliputilities: pnl_kflipUtils outputNowPlaying has changed to ${kflipSettings.outputNowPlaying}` );		
-    });	
+	// Send Now Playing info to IceCast2 checkbox
+	kflipUI.chbSendNowPlayingToIcecast2.controlClass.checked = kflipSettings.sendNowPlayingToIcecast2;
+    kflipUI.chbSendNowPlayingToIcecast2.controlClass.localListen(kflipUI.chbSendNowPlayingToIcecast2, 'change', function () {
+		kflipSettings.sendNowPlayingToIcecast2 = kflipUI.chbSendNowPlayingToIcecast2.controlClass.checked;
+		ODS(`kfliputilities: pnl_kflipUtils sendNowPlayingToIcecast2 has changed to ${kflipSettings.sendNowPlayingToIcecast2}`);		
+    });
+	
+	// Icecast Server edit control
+	kflipUI.editIcecast2Server.controlClass.value = kflipSettings.icecast2Server;
+    kflipUI.editIcecast2Server.controlClass.localListen(kflipUI.editIcecast2Server, 'change', function () {
+		kflipSettings.icecast2Server = kflipUI.editIcecast2Server.controlClass.value;
+		ODS(`kfliputilities: pnl_kflipUtils editIcecast2Server has changed to ${kflipSettings.icecast2Server}`);		
+    });
+
+	// Icecast Server mount 
+	kflipUI.editIcecast2Mount.controlClass.value = kflipSettings.icecast2Mount;
+    kflipUI.editIcecast2Mount.controlClass.localListen(kflipUI.editIcecast2Mount, 'change', function () {
+		kflipSettings.icecast2Mount = kflipUI.editIcecast2Mount.controlClass.value;
+		ODS(`kfliputilities: pnl_kflipUtils editIcecast2Mount has changed to ${kflipSettings.icecast2Mount}`);		
+    });
+	
+	// Icecast Server username and password 
+	kflipUI.editIcecast2UsernamePassword.controlClass.value = kflipSettings.icecast2UsernamePassword;
+    kflipUI.editIcecast2UsernamePassword.controlClass.localListen(kflipUI.editIcecast2UsernamePassword, 'change', function () {
+		kflipSettings.icecast2UsernamePassword = kflipUI.editIcecast2UsernamePassword.controlClass.value;
+		ODS(`kfliputilities: pnl_kflipUtils editIcecast2UsernamePassword has changed to ${kflipSettings.icecast2UsernamePassword}`);		
+    });
+
+
+	// Output Now Playing info to file
+	kflipUI.chbOutputNowPlayingToFile.controlClass.checked = kflipSettings.outputNowPlayingToFile;
+    kflipUI.chbOutputNowPlayingToFile.controlClass.localListen(kflipUI.chbOutputNowPlayingToFile, 'change', function () {
+		kflipSettings.outputNowPlayingToFile = kflipUI.chbOutputNowPlayingToFile.controlClass.checked;
+		ODS(`kfliputilities: pnl_kflipUtils outputNowPlayingToFile has changed to ${kflipSettings.outputNowPlayingToFile}`);		
+    });
 	
 	// Now Playing File edit control
 	kflipUI.editNowPlayingFile.controlClass.value = kflipSettings.nowPlayingFile;

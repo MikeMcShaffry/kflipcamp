@@ -4,7 +4,20 @@
 	
     <div class="uiRows">
         <div>
-            <div data-id="chbOutputNowPlaying" data-control-class="Checkbox">Output 'Now Playing' to a Text File</div>
+            <div data-id="chbSendNowPlayingToIcecast2" data-control-class="Checkbox">Output 'Now Playing' directly to Icecast2 server</div>
+        </div>
+		<div>
+			<div data-id="editIcecast2Server" data-control-class="Edit">Icecast2 Endpoint (include http/https and port)</div>
+		</div>
+		<div>
+			<div data-id="editIcecast2Mount" data-control-class="Edit">Icecast2 Mount (include / as first character)</div>
+		</div>		
+		<div>
+			<div data-id="editIcecast2UsernamePassword" data-control-class="Edit">Icecast2 Username:Password (use ':' to separate)</div>
+		</div>	
+		<br>		
+        <div>
+            <div data-id="chbOutputNowPlayingToFile" data-control-class="Checkbox">Output 'Now Playing' to a Text File</div>
         </div>
 		<div>
 			<div data-id="editNowPlayingFile" data-control-class="Edit">'Now Playing' file</div>

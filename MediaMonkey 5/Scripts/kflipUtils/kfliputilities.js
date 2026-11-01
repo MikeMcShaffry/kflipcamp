@@ -72,13 +72,34 @@
 			nowPlaying = `${track.artist} - ${track.title} off *${track.album}*`
 		}
 
-		var nowPlayingPath = app.filesystem.getUserFolder() + getSettings().nowPlayingFile;
-		ODS(`kfliputilities: outputNowPlaying will try to write ${nowPlaying} into ${nowPlayingPath}` );
+		try {	
+			if (getSettings().outputNowPlayingToFile) {
+				var nowPlayingPath = app.filesystem.getUserFolder() + getSettings().nowPlayingFile;
+				ODS(`kfliputilities: outputNowPlaying will try to write ${nowPlaying} into ${nowPlayingPath}` );
+				await app.filesystem.saveTextToFileAsync(nowPlayingPath, nowPlaying );			
+				ODS(`kfliputilities: outputNowPlaying wrote ${nowPlaying} into ${nowPlayingPath}` );	
+			}			
 		
-		try {
-			await app.filesystem.saveTextToFileAsync(nowPlayingPath, nowPlaying );
-			ODS(`kfliputilities: outputNowPlaying wrote ${nowPlaying} into ${nowPlayingPath}` );	
-		}	
+			if (getSettings().sendNowPlayingToIcecast2) {
+				const icecast2Server = getSettings().icecast2Server;
+				const icecast2Mount = getSettings().icecast2Mount;
+				const encodedCredentials = btoa(getSettings().icecast2UsernamePassword);
+				
+				const encodedNowPlaying = encodeURIComponent(nowPlaying); 
+				const path = `${icecast2Server}/admin/metadata?mount=${icecast2Mount}&mode=updinfo&song=${encodedNowPlaying}`;
+				//const path = `http://www.kflipcamp.org:8000/admin/metadata?mount=/kflip_auto&mode=updinfo&song=ThisSongIsPlaying`;
+				ODS(`kfliputilities: outputNowPlaying will call ${path} with ${encodedCredentials}` );
+				const response = await fetch(path, {
+				  method: 'GET',
+				  headers: {
+					// Ensure there is a space between 'Basic' and the token
+					'Authorization': `Basic ${encodedCredentials}`
+				  }
+				});	
+				ODS(`kfliputilities: outputNowPlaying called and got ${response.status} ${response.statusText}`)
+			}
+		}
+
 		catch(err) {
 			ODS('kfliputilities: some kind of error happened! ' + err.message);
 		}
