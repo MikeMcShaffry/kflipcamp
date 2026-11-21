@@ -19,7 +19,7 @@
     <script src="/main_event.js"></script>
     <!-- and new html5 audio player -->
     <script src="js/nativeflashradiov4.js" type="text/javascript"></script>
-    <script src="https://cdn.jsdelivr.net/npm/@widgetbot/html-embed"></script>
+    <!-- WidgetBot script is loaded on demand (see chat loader below) -->
 
 </head>
 <body>
@@ -34,22 +34,18 @@
 <div class="column">
     <div class="chat-window">
 
-        <!-- 
+        <!--
           <iframe src="https://titanembeds.com/embed/182283804726001664?theme=DiscordDark&scrollbartheme=3d-dark" height="90%" width="100%" frameborder="0"></iframe>
         -->
 
-        <widgetbot
-                server="182283804726001664"
-                channel="565965887287459848"
-                width="90%"
-                height="100%"
-        ></widgetbot>
+        <div id="chat-container" style="width: 90%; height: 100%;"></div>
         
         <div class="patreon-area">
             <div class="patreon-buttons">
                 <div class="patreon-column">
                     <div class="patreon-button">
-                        <a href="https://www.patreon.com/bePatron?u=35895226" data-patreon-widget-type="become-patron-button"></a><script async src="https://c6.patreon.com/becomePatronButton.bundle.js"></script>
+                        <a href="https://www.patreon.com/bePatron?u=35895226" target="_blank" rel="noopener noreferrer"
+                           style="display:inline-block;background:#FF424D;color:#fff;text-decoration:none;font-weight:700;border-radius:4px;padding:6px 14px;">Become a Patron</a>
                     </div>
                 </div>
                 
@@ -95,7 +91,7 @@
             -webkit-border-bottom-right-radius: 5px;  -webkit-border-bottom-left-radius: 5px;
             -moz-border-radius-topleft: 5px;  -moz-border-radius-topright: 5px;
             -moz-border-radius-bottomright: 5px;  -moz-border-radius-bottomleft: 5px;
-            border-top-left-radius: 5px;  border-top-right-radius: 5px;
+            border-top-left-radius: 5px;  border-top-right: 5px;
             border-bottom-right-radius: 5px;  border-bottom-left-radius: 5px;
             border: 0px none rgb(255, 255, 255);'>
         </div>
@@ -159,6 +155,86 @@
 
 
 <script>
+    // Chat loader: use a lightweight placeholder on low-memory / constrained devices.
+    (function () {
+        var SERVER = "182283804726001664";
+        var CHANNEL = "565965887287459848";
+        var container = document.getElementById("chat-container");
+
+        // Returns a list of the constraint checks that failed (empty = unconstrained).
+        function getConstraints() {
+            var reasons = [];
+            // Chromium-only, coarse value in GB (0.25 - 8). Undefined elsewhere.
+            if (navigator.deviceMemory && navigator.deviceMemory <= 2) {
+                reasons.push("Device memory: " + navigator.deviceMemory + " GB (limit: 2 GB or less)");
+            }
+            // Chromium-only, JS heap limit in bytes; small limit => constrained.
+            if (performance && performance.memory && performance.memory.jsHeapSizeLimit < 1024 * 1024 * 1024) {
+                reasons.push("JS heap limit: " + Math.round(performance.memory.jsHeapSizeLimit / 1048576) + " MB (limit: under 1024 MB)");
+            }
+            if (navigator.hardwareConcurrency && navigator.hardwareConcurrency <= 2) {
+                reasons.push("CPU cores: " + navigator.hardwareConcurrency + " (limit: 2 or fewer)");
+            }
+            if (navigator.connection && navigator.connection.saveData) {
+                reasons.push("Data saver is enabled");
+            }
+            
+            return reasons;
+        }
+
+        function loadWidget() {
+            container.innerHTML = "";
+            var script = document.createElement("script");
+            script.src = "https://cdn.jsdelivr.net/npm/@widgetbot/html-embed";
+            script.onload = function () {
+                var wb = document.createElement("widgetbot");
+                wb.setAttribute("server", SERVER);
+                wb.setAttribute("channel", CHANNEL);
+                wb.setAttribute("width", "100%");
+                wb.setAttribute("height", "100%");
+                container.appendChild(wb);
+            };
+            document.head.appendChild(script);
+        }
+
+        function showPlaceholder(reasons) {
+            var reasonHtml = "";
+            for (var i = 0; i < reasons.length; i++) {
+                reasonHtml += "<li>" + reasons[i] + "</li>";
+            }
+            var font = "font-family:'Whitney','Helvetica Neue',Helvetica,Arial,sans-serif;";
+            container.innerHTML =
+                '<div class="chat-placeholder" style="' + font + 'box-sizing:border-box;height:100%;' +
+                'background:#36393f;color:#dcddde;border-radius:8px;overflow:hidden;' +
+                'display:flex;flex-direction:column;box-shadow:0 0 0 1px rgba(0,0,0,.3);">' +
+                '<div style="display:flex;align-items:center;height:48px;padding:0 16px;' +
+                'background:#36393f;border-bottom:1px solid #26282c;box-shadow:0 1px 0 rgba(4,4,5,.2);' +
+                'font-weight:700;font-size:16px;color:#fff;">' +
+                '<span style="font-size:22px;color:#8e9297;margin-right:16px;">&#9776;</span>' +
+                '<span>listener-lounge</span></div>' +
+                '<div style="flex:1;display:flex;flex-direction:column;align-items:center;' +
+                'justify-content:center;text-align:center;padding:20px;font-size:16px;line-height:1.4;">' +
+                '<p style="margin:0 0 8px;">Chat is paused to save memory on this device.</p>' +
+                '<ul style="margin:0 0 16px;padding:0;list-style:none;font-size:12px;color:#8e9297;">' +
+                reasonHtml + '</ul>' +
+                '<button id="load-chat-btn" type="button" style="' + font + 'background:#5865f2;color:#fff;' +
+                'border:0;border-radius:3px;padding:10px 20px;font-size:15px;font-weight:600;cursor:pointer;">' +
+                'Load chat here</button>' +
+                '<a href="https://discord.com/channels/' + SERVER + '/' + CHANNEL + '" target="_blank" ' +
+                'rel="noopener noreferrer" style="margin-top:16px;color:#00b0f4;text-decoration:none;font-size:14px;">' +
+                'Open in Discord</a></div></div>';
+            document.getElementById("load-chat-btn").onclick = loadWidget;
+        }
+
+        var constraints = getConstraints();
+        if (constraints.length > 0) {
+            console.log("INFO - Chat placeholder shown: " + constraints.join("; "));
+            showPlaceholder(constraints);
+        } else {
+            loadWidget();
+        }
+    })();
+
     $("#myradiodivcontainer").flashradio({
     token: "eHh4L2xnbWpxZGJucS9wc2gB",
     userinterface: "small",

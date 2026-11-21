@@ -619,7 +619,7 @@
 			});
 			O = new Audio;
 			O.id = b + "html5audio";
-			O.preload = "auto";
+			O.preload = "none";
 			setInterval(function() {
 				pa && Ra && 1 == O.networkState && O.play()["catch"](function() {})
 			}, 1E3);
@@ -1294,7 +1294,10 @@
 				});
 				pa = !1;
 				try {
-					O.pause()
+					O.pause();
+					// Release the live-stream connection/buffer; otherwise a paused live stream keeps buffering
+					O.removeAttribute("src");
+					O.load()
 				} catch (h) {}
 			}
 		}
