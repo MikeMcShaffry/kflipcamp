@@ -30,6 +30,7 @@
     <Content Include="lastfm.js">
       <SubType>Code</SubType>
     </Content>
+    <Content Include="old-tmp.js" />
     <Content Include="otto.js" />
     <Content Include="package-lock.json" />
     <Content Include="package.json" />

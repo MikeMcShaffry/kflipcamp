@@ -228,7 +228,18 @@ function onShoutingFire() {
 
 let shoutingFireListeners = 0;
 const https = require('https');
-const cheerio = require('cheerio');
+
+//
+// parseShoutingFireListeners() - returns the listener count for the /live mount from the
+//   Icecast status.xsl page, or null if it can't be found
+//
+function parseShoutingFireListeners(html) {
+    // Only look between the /live heading and the next heading, so another mount's count is never used
+    const mount = String(html).split(/<h3[^>]*>/i).find(section => /^[^<]*\/live\s*<\/h3>/i.test(section));
+    const match = mount && mount.match(/Current Listeners:\s*<\/td>\s*<td[^>]*>\s*(\d+)/i);
+    return match ? parseInt(match[1], 10) : null;
+}
+
 var shoutingFireStatus = {
 
     host: 'shoutingfire-ice.streamguys1.com',
@@ -263,38 +274,8 @@ function checkShoutingFire() {
 
                             try {
 
-                                //
-                                // Icecast recommends you do NOT parse this, since it could change from version to verion. 
-                                //   So if shoutingfire listeners or song played is broken, debug through this to find out why
-                                //
-                                const $ = cheerio.load(body);
-                                let h3 = null;
-
-                                $('h3').each(function (i, e) {
-                                    if ($(this).text().includes('/live')) {
-                                        h3 = $(this);
-                                        return false;
-                                    }
-                                    return true;
-                                });
-
-                                if (h3) {
-                                    const parents = h3.parentsUntil('.newscontent');
-                                    if (parents.length) {
-                                        const divStreamHeader = parents[4];
-                                        const infoTable = divStreamHeader.nextSibling;
-
-                                        $('td', infoTable).each(function (i, e) {
-                                            if ($(this).text().includes('Current Listeners')) {
-                                                shoutingFireListeners = $(this.nextSibling).text();
-                                                return false;
-                                            }
-                                            return true;
-                                        });
-                                    }
-                                }
-
-                                shoutingFireListeners = parseInt(shoutingFireListeners);
+                                shoutingFireListeners = parseShoutingFireListeners(body.toString('utf8'))
+                                    ?? parseInt(shoutingFireListeners);
 
                                 if (lastReportedShoutingFireListeners !== shoutingFireListeners) {
                                     lastReportedShoutingFireListeners = shoutingFireListeners;
@@ -378,6 +359,7 @@ if (!module.exports.Start) {
     // Test hooks (not used by production code)
     module.exports.__test = {
         checkForSomethingNew,
-        streamsAreDifferent
+        streamsAreDifferent,
+        parseShoutingFireListeners
     };
 }

@@ -18,6 +18,20 @@ function buildIcecastJson({
 }
 
 describe('icecastinfo', function () {
+  describe('parseShoutingFireListeners', function () {
+    const mount = (name, count) =>
+      `<td><h3>Mount Point ${name}</h3></td>\n<tr>\n<td>Current Listeners:</td>\n<td class="streamdata">${count}</td>\n</tr>\n`;
+
+    it('reads the count for the /live mount only', function () {
+      const html = mount('/live-aac', 3) + mount('/live', 10);
+      expect(icecast.__test.parseShoutingFireListeners(html)).to.be(10);
+    });
+
+    it('returns null when the /live mount is absent', function () {
+      expect(icecast.__test.parseShoutingFireListeners(mount('/live-aac', 3))).to.be(null);
+    });
+  });
+
   describe('checkForSomethingNew (parsing + callbacks)', function () {
     beforeEach(function () {
       // Reset internal module state between tests by simulating a fresh 'dead air' parse.
