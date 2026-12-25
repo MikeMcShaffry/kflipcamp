@@ -18,6 +18,7 @@ let onListenerCountChanged = null;                  // a callback for then the l
 
 let onShoutingFireUpdated = null;
 
+const DEFAULT_TITLE = 'Unknown';                    // used when Icecast reports a stream with no title
 const http = require('http');
 var kflipstatus = {
     host: 'www.kflipcamp.org',
@@ -106,8 +107,11 @@ function checkForSomethingNew(newIcecastStatsJson) {
             }
 
             if (firstStreamBroadcasting) {
-                newTitle = firstStreamBroadcasting.title;
-                listeners = firstStreamBroadcasting.listeners;
+                newTitle = firstStreamBroadcasting.title || DEFAULT_TITLE;
+                listeners = firstStreamBroadcasting.listeners || 0;
+                if (!firstStreamBroadcasting.title) {
+                    firstStreamBroadcasting.title = DEFAULT_TITLE;
+                }
             }
         }
 

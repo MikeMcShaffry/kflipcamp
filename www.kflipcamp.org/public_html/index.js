@@ -131,8 +131,12 @@ function messageListenerChannel(message, important) {
 //
 function onSomethingNewPlaying(newStreamInfo, listenerCount, streamChanged) {
 
-    streamInfo = newStreamInfo;
-
+    // When nothing is broadcasting, icecastinfo passes null - substitute a safe placeholder
+    streamInfo = newStreamInfo || { title: 'Dead air', listeners: 0 };
+    if (!streamInfo.title) {
+        streamInfo.title = 'Unknown';
+    }
+    listenerCount = listenerCount || 0;
     // keep app-level state in sync so /nowplaying/title works consistently
     if (setStreamInfo) {
         setStreamInfo(streamInfo);

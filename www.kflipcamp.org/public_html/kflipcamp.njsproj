@@ -32,6 +32,7 @@
     </Content>
     <Content Include="old-tmp.js" />
     <Content Include="otto.js" />
+    <Content Include="ottoformat.js" />
     <Content Include="package-lock.json" />
     <Content Include="package.json" />
     <Content Include="public\desktop.css" />

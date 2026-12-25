@@ -21,6 +21,7 @@
 const Discord = require('discord.js');
 const Otto = new Discord.Client();
 const Library = require('./library.js');
+const OttoFormat = require('./ottoformat.js');
 
 // Here we load the config.json file that contains our token and our prefix values. 
 const config = require("./config.json").otto;												// <<<<<<< I added an otto section to the config file
@@ -29,8 +30,6 @@ const config = require("./config.json").otto;												// <<<<<<< I added an o
 // config.listener_channel_id - the ID of the channel the now playing song is posted
 // config.engineering_channel_id - the ID of the channel where Otto can post server messages
 // config.nowplayingfile	// full path & filename to NowPlaying file
-
-const MAX_DISCORD_MESSAGE_LENGTH = 2000;
 
 var fs = require('fs');
 
@@ -53,7 +52,6 @@ let phoneDisplayed = false;
 
 var song_array = ["","","","","","","","","",""] ; // 10 element array. See https://www.w3schools.com/js/js_arrays.asp
 var my_message = 0;
-var OutString ='Output string, used to dump the song array';
 
 
 let localFileNowPlayingInterval = null;						// If Otto is scanning a local MediaMonkey file, this will be set to the Interval checking it every two seconds
@@ -120,15 +118,7 @@ Otto.on("message", async message => {
 		// Display the last 10 songs played.
 		// TODO: parse out how many to do (default to 10) & display the nn elements of last_played_list
 		if (command === "last") {
-			var ii = 0;
-			OutString = '';
-			for (i = 0; i < song_array.length; i++) {
-				if (song_array[i] !== '') {
-					ii++;
-					OutString = OutString + (song_array[i] + '.\n');
-				}
-			}
-			message.channel.send('The last ' + ii + ' songs played:\n' + OutString);
+			message.channel.send(OttoFormat.formatLastPlayed(song_array));
 			return;
 		}
 
@@ -167,35 +157,13 @@ DJ Commands are\n\
 
 		// This is the search command - it will search the library for artists or albums matching the search term, and return a list of results.
 		if (command === "search") {
+			let results = "What do you want to search for? Use !help for command list.";
 			try {
-				results = "What do you want to search for? Use !help for command list.";
 				if (args.length !== 0) {
 					if (args[0] === "artist" && args.length >= 2) {
-						artist = args.slice(1).join(" ");
-						jsonResults = await Library.SearchByArtist(artist);
-						if (jsonResults.length === 0) {
-							results = `KFLIP doesn't seem to have anything matching "${artist}" in our library.`;
-						} else {
-							results = "Here are the artists and albums I found:\n"
-							currentArtist = "";
-							albumCount = 1;
-							for (let i = 0; i < jsonResults.length; i++) {
-								nextArtist = jsonResults[i].Artist.replace(/^(?:[\d]+\.\s*|[\-\*]+\s*)+/, '').trim();
-								if (nextArtist !== currentArtist) {
-									currentArtist = nextArtist;
-									results += `\n**${nextArtist}:** `;
-									albumCount = 1;
-								}
-								if (albumCount > 1) {
-									results += ", ";
-								}
-								results += `${jsonResults[i].Album}`;
-								++albumCount;
-							}
-							if (jsonResults.length === 50) {
-								results += "\n\n**There are more, but I stopped at 50**\n";
-							}
-						}
+						const artist = args.slice(1).join(" ");
+						const jsonResults = await Library.SearchByArtist(artist);
+						results = OttoFormat.formatArtistSearchResults(artist, jsonResults);
 					}
 				}
 			}catch (err) {
@@ -203,10 +171,7 @@ DJ Commands are\n\
 				results = "Sorry - something went wrong trying to search the library.";
 			}
 			
-			if (results.length >= MAX_DISCORD_MESSAGE_LENGTH) {
-				const tooLongWarning = "\n\n*Message truncated - too long for Discord*";
-				results = results.substring(0, MAX_DISCORD_MESSAGE_LENGTH - tooLongWarning.length) + tooLongWarning;
-			}
+			results = OttoFormat.truncateForDiscord(results);
 			return message.channel.send(results);	
 		}
 
@@ -338,11 +303,7 @@ function localFileNowPlaying() {
 			// Even if NOT talking
 			// update the last_played_message_list - bump them all up one, add this to tail.
 			// since they default to empty, this works fine when we start.
-			for (let i = 0; i < song_array.length - 1; i++) {
-                song_array[i] = song_array[i + 1];
-            }
-			// TODO: Replace that [9] with .length
-			song_array[9] = newfiledata;
+			OttoFormat.pushSong(song_array, newfiledata);
 		}
 	}
 	catch (err) {
@@ -354,7 +315,12 @@ function localFileNowPlaying() {
 function UpdateNowPlaying(newsong, streamChanged) {
 
 	try {
-		newsong = newsong.replace('[Shouting Fire] ', '');
+		const normalized = OttoFormat.normalizeSongTitle(newsong);
+		if (normalized === null) {
+			console.log('WARN - otto - UpdateNowPlaying called without a song title; ignoring');
+			return;
+		}
+		newsong = normalized;
 
 		if (config.use_nowplayingfile) {
 			// Otto is running by scanning a local file
@@ -383,11 +349,7 @@ function UpdateNowPlaying(newsong, streamChanged) {
 			// Even if NOT talking
 			// update the last_played_message_list - bump them all up one, add this to tail.
 			// since they default to empty, this works fine when we start.
-			for (let i = 0; i < song_array.length - 1; i++) {
-                song_array[i] = song_array[i + 1];
-            }
-			// TODO: Replace that [9] with .length
-			song_array[9] = newfiledata;
+			OttoFormat.pushSong(song_array, newfiledata);
         }
 
         if (streamChanged) {
@@ -473,7 +435,28 @@ if (!module.exports.UpdateNowPlaying) {
     module.exports.DefaultDJ = defaultDJ;
     module.exports.IsReady = IsReady;
 	module.exports.Enabled = config.enabled;
+
+	// Test hooks (not used by production code)
+	module.exports.__test = {
+		destroy: () => { try { Otto.destroy(); } catch (e) { /* ignore */ } },
+		getSongHistory: () => song_array.slice(),
+		getCurrentIntro: () => currentIntro,
+		getCurrentDJ: () => currentDJ,
+		reset: () => {
+			song_array = ["","","","","","","","","",""];
+			oldfiledata = 'oldfiledata';
+			newfiledata = 'newfiledata';
+			my_message = 0;
+			talk = 0;
+			listenerChannel = undefined;
+			currentDJ = defaultDJ;
+			currentIntro = '';
+		},
+		setListenerChannel: (channel) => { listenerChannel = channel; talk = 1; }
+	};
 }
+
+
 
 
 
