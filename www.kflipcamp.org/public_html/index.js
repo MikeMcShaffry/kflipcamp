@@ -29,6 +29,7 @@ const icecastInfo = require('./icecastinfo.js');
 const otto = require('./otto.js');
 const library = require('./library.js');
 const lastfm = require('./lastfm.js');
+const deezer = require('./deezer.js');
 const archive = require('./archive.js');
 const patreon = require('./patreon.js');
 
@@ -154,6 +155,9 @@ function onSomethingNewPlaying(newStreamInfo, listenerCount, streamChanged) {
     if (lastfm.Enabled) {
         lastfm.UpdateNowPlaying(streamInfo.title);
     }
+    else if (deezer.Enabled) {
+        deezer.UpdateNowPlaying(streamInfo.title);
+    }
 }
 
 let shoutingFireListeners = 0;
@@ -231,8 +235,10 @@ async function initializeModules() {
         console.log('INFO - Starting library...');
         await library.Start();
         
-        console.log('INFO - Starting lastfm...');
         await lastfm.Start(onAlbumInfoChange);
+        await deezer.Start(onAlbumInfoChange);
+        
+        console.log("INFO - ")
         
         console.log('INFO - All modules initialized successfully');
         modulesReady = true;

@@ -23,6 +23,7 @@
     <Content Include="archive.js" />
     <Content Include="config.json" />
     <Content Include="config.json.example" />
+    <Content Include="deezer.js" />
     <Content Include="icecastinfo.js">
       <SubType>Code</SubType>
     </Content>

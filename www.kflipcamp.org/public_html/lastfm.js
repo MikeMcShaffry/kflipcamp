@@ -25,12 +25,13 @@ let onAlbumInfoChange = null;
 //
 async function Start(_onAlbumInfoChange) {
 
-    onAlbumInfoChange = _onAlbumInfoChange;
-    if (!onAlbumInfoChange) {
-        console.log('WARNING - lastfm - onAlbumInfoChange is not set');
-    };
-
     if (config.enabled) {
+        console.log('INFO - lastfm - starting LastFM module')
+        onAlbumInfoChange = _onAlbumInfoChange;
+        if (!onAlbumInfoChange) {
+            console.log('WARNING - lastfm - onAlbumInfoChange is not set');
+        }
+        
         console.log('INFO - lastfm - module is started')
     }
 }
@@ -64,6 +65,11 @@ function SetToUnknown() {
 // UpdateNowPlaying - accepts the song title in 'artist - song - album' format and acquires details about the album from lastfm
 //
 
+function BuildQuery(method, params) {
+    const qs = new URLSearchParams(Object.assign({ method: method, api_key: config.apikey }, params, { format: 'json' }));
+    return 'http://ws.audioscrobbler.com/2.0/?' + qs.toString();
+}
+
 let lastArtist = '';
 let lastAlbum = '';
 let lastTrack = '';
@@ -91,7 +97,7 @@ async function UpdateNowPlaying(title) {
 
             lastAlbum = lastAlbum.replace(/\*/g,"");     // remove all internal quotes with nothing
 
-            query = `http://ws.audioscrobbler.com/2.0/?method=album.getinfo&api_key=${config.apikey}&artist=${lastArtist}&album=${lastAlbum}&format=json`;
+            query = `${BuildQuery('album.getinfo', { artist: lastArtist, album: lastAlbum })}`;
             //console.log('Sending query ' + query);
         }
         else
@@ -105,7 +111,7 @@ async function UpdateNowPlaying(title) {
 
                 lastAlbum = lastAlbum.replace(/\*/g, "");     // remove all internal quotes with nothing
 
-                query = `http://ws.audioscrobbler.com/2.0/?method=album.getinfo&api_key=${config.apikey}&artist=${lastArtist}&album=${lastAlbum}&format=json`;
+                query = `${BuildQuery('album.getinfo', { artist: lastArtist, album: lastAlbum })}`;
                 //console.log('Sending query ' + query);
             } else {
                 let hasOnlyTitle = title.match(/(.+) - (.+)$/);
@@ -113,7 +119,7 @@ async function UpdateNowPlaying(title) {
                     lastArtist = hasOnlyTitle[1];
                     lastTrack = hasOnlyTitle[2];
 
-                    query = `http://ws.audioscrobbler.com/2.0/?method=track.getinfo&api_key=${config.apikey}&artist=${lastArtist}&track=${lastTrack}&format=json`;
+                    query = `${BuildQuery('track.getinfo', { artist: lastArtist, track: lastTrack })}`;
                     //console.log('Sending query ' + query);
                 }
             }
@@ -124,7 +130,7 @@ async function UpdateNowPlaying(title) {
             return;
         }
         
-        var url = encodeURI(query);
+        var url = query;
 
         const get = httpGet || http.get;
         var req = get(url,

@@ -7,6 +7,10 @@
     "registeredTo": "--YOUR LASTFM USERNAME--",
     "noAlbumImageAvailable": "http://MYDOMAIN/logo.png"
   },
+  "deezer": {
+    "enabled": true,
+    "noAlbumImageAvailable": "http://www.kflipcamp.org/logo.png"    
+  },
   "library": {
     "databasefile": "./data/MM.DB"
   },
