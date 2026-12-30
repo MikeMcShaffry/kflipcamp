@@ -6,7 +6,7 @@
 //
 // The source code contained herein is open source under the MIT licence
 
-const http = require('http');
+const https = require('https');
 
 
 const config = require("./config.json").deezer;	
@@ -69,13 +69,91 @@ function SetToUnknown() {
 // UpdateNowPlaying - accepts the song title in 'artist - song - album' format and acquires details about the album from lastfm
 //
 
-function BuildQuery(params) {
-    const qs = ['artist', 'track', 'album']
+// Builds a Deezer search URL. Artist and track are sent lower case.
+//   plain = false: artist:"x" track:"y"      (fielded search)
+//   plain = true:  x y                       (keyword search)
+function BuildQuery(params, plain) {
+    const qs = ['artist', 'track']
         .filter(key => params && params[key])
-        .map(key => `${key}:"${String(params[key]).replace(/"/g, '')}"`)
+        .map(key => {
+            const value = String(params[key]).replace(/"/g, '').toLowerCase();
+            return plain ? value : `${key}:"${value}"`;
+        })
         .join(' ');
 
-    return 'http://api.deezer.com/search?q=' + encodeURIComponent(qs);
+    return 'https://api.deezer.com/search?q=' + encodeURIComponent(qs);
+}
+
+// Cleans library metadata for the keyword search: drops "(...)" / "[...]" tags,
+// a leading "The", and punctuation that confuses Deezer (* ; & ,)
+function CleanForSearch(text) {
+    return String(text || '')
+        .replace(/\([^)]*\)|\[[^\]]*\]/g, ' ')
+        .replace(/[*;&,]/g, ' ')
+        .replace(/^\s*the\s+/i, '')
+        .replace(/\s+/g, ' ')
+        .trim();
+}
+
+// Splits a name into comparable lower case tokens (ignores "the" and "and")
+function NameTokens(name) {
+    return String(name || '')
+        .toLowerCase()
+        .split(/[^a-z0-9]+/)
+        .filter(t => t.length > 1 && t !== 'the' && t !== 'and');
+}
+
+// Fraction (0..1) of our words that also appear in Deezer's name
+// (tolerates "The ...", "Boys/Boyz", "Shaw, Robert Chorale" ordering, and extra collaborators)
+function WordMatchScore(ours, theirs) {
+    const o = NameTokens(ours);
+    const t = NameTokens(theirs);
+    if (o.length === 0 || t.length === 0) {
+        return 0;
+    }
+    return o.filter(x => t.includes(x)).length / o.length;
+}
+
+// Does Deezer's artist plausibly match ours? At least half of our words must appear in theirs.
+// A one-word artist (e.g. "King", "Fisher") is much more ambiguous, so it must match the whole
+// name instead ("B.B. King" and "Eddie Fisher" are different artists).
+function ArtistMatches(ours, theirs) {
+    const ourWords = NameTokens(ours);
+    if (ourWords.length === 1) {
+        const theirAll = String(theirs || '').toLowerCase().split(/[^a-z0-9]+/).filter(w => w && w !== 'the' && w !== 'and');
+        return theirAll.length === 1 && theirAll[0] === ourWords[0];
+    }
+    return WordMatchScore(ours, theirs) >= 0.5;
+}
+
+// Keeps only results whose artist (and, if given, track) plausibly match ours (at least half
+// the words each), then, when we know the album, orders them so the best album word match comes first.
+// The album is a preference, not a requirement: library album names often differ from Deezer's
+// (deluxe editions, compilations), so a poor album match is never discarded on its own.
+function RankResults(body, artist, album, requireArtist, track) {
+    try {
+        const json = JSON.parse(body);
+        let data = json.data || [];
+        if (requireArtist) {
+            data = data.filter(d => d.artist && ArtistMatches(artist, d.artist.name));
+            if (track) {
+                // Also require our (cleaned) track words in Deezer's title: at least half,
+                // but all of them when the title is only one or two words (half of two is too lax)
+                const ourTrack = CleanForSearch(track);
+                const needed = NameTokens(ourTrack).length <= 2 ? 1 : 0.5;
+                data = data.filter(d => WordMatchScore(ourTrack, d.title) >= needed);
+            }
+        }
+        if (album) {
+            const scored = data.map((d, i) => ({ d, i, s: d.album ? WordMatchScore(album, d.album.title) : 0 }));
+            scored.sort((a, b) => (b.s - a.s) || (a.i - b.i));   // stable: Deezer order breaks ties
+            data = scored.map(x => x.d);
+        }
+        json.data = data;
+        return JSON.stringify(json);
+    } catch (err) {
+        return '';
+    }
 }
 
 let lastArtist = '';
@@ -91,6 +169,7 @@ async function UpdateNowPlaying(title) {
         }
 
         title = title.replace('[Shouting Fire]', '');
+        lastAlbum = '';   // not every title carries an album
 
         let query = null;
         title = title.replace(/\"/g,"");     // remove all internal quotes with nothing
@@ -105,7 +184,7 @@ async function UpdateNowPlaying(title) {
 
             lastAlbum = lastAlbum.replace(/\*/g,"");     // remove all internal quotes with nothing
 
-            query = `${BuildQuery({ artist: lastArtist, album: lastAlbum })}`;
+            query = BuildQuery({ artist: lastArtist, track: lastTrack });
             console.log('Sending query ' + query);
         }
         else
@@ -119,7 +198,7 @@ async function UpdateNowPlaying(title) {
 
                 lastAlbum = lastAlbum.replace(/\*/g, "");     // remove all internal quotes with nothing
 
-                query = `${BuildQuery( { artist: lastArtist, album: lastAlbum })}`;
+                query = BuildQuery({ artist: lastArtist, track: lastTrack });
                 console.log('Sending query ' + query);
             } else {
                 let hasOnlyTitle = title.match(/(.+) - (.+)$/);
@@ -127,7 +206,7 @@ async function UpdateNowPlaying(title) {
                     lastArtist = hasOnlyTitle[1];
                     lastTrack = hasOnlyTitle[2];
 
-                    query = `${BuildQuery({ artist: lastArtist, track: lastTrack })}`;
+                    query = BuildQuery({ artist: lastArtist, track: lastTrack });
                     console.log('Sending query ' + query);
                 }
             }
@@ -138,47 +217,52 @@ async function UpdateNowPlaying(title) {
             return;
         }
         
-        var url = query;
-
-        const get = httpGet || http.get;
-        var req = get(url,
-            function (res) {
-                //console.log('STATUS: ' + res.statusCode);
-                //console.log('HEADERS: ' + JSON.stringify(res.headers));
-
-                // Buffer the body entirely for processing as a whole.
-                var bodyChunks = [];
-                res.on('data',
-                    function (chunk) {
-                        // You can process streamed parts here...
-                        bodyChunks.push(chunk);
-                    }).on('end',
-                        function () {
-                            var body = Buffer.concat(bodyChunks);
-
-                            ParseDeezerAlbumInfo(body.toString());
-                            //console.log(`Album image is set to ${AlbumImage}`);
-
-                            //console.log('BODY: ' + body);
-                        });
-            });
-
-        // Add timeout to prevent hanging requests
-        req.setTimeout(5000, function() {
-            console.log('WARNING - deezer - Request timeout after 5 seconds');
-            req.destroy();
-            SetToUnknown();
-        });
-
-        req.on('error',
-            function (e) {
-                console.log('ERROR - deezer - error returned from calling GET https://api.deezer.com/ - ' + e.message);
-                SetToUnknown();
-            });
+        let body = await FetchBody(query);
+        if (HasResults(body)) {
+            // Exact search: trust the artist, but prefer the album that best matches ours
+            body = RankResults(body, lastArtist, lastAlbum, false);
+        } else {
+            // Fielded search needs exact Deezer metadata; fall back to a cleaned-up keyword search
+            const plain = BuildQuery({ artist: CleanForSearch(lastArtist), track: CleanForSearch(lastTrack) }, true);
+            console.log('Sending fallback query ' + plain);
+            // Keep only results whose artist and track plausibly match ours, preferring a matching album
+            body = RankResults(await FetchBody(plain), lastArtist, lastAlbum, true, lastTrack);
+        }
+        ParseDeezerAlbumInfo(body);
     } catch (err) {
         console.log('ERROR - deezer - exception in UpdateNowPlaying - ' + err.message);
+        SetToUnknown();
     }
+}
 
+function HasResults(body) {
+    try {
+        const json = JSON.parse(body);
+        return !!(json && json.data && json.data.length > 0);
+    } catch (err) {
+        return false;
+    }
+}
+
+// Resolves with the response body text; resolves with '' on timeout or error
+function FetchBody(url) {
+    return new Promise(resolve => {
+        const get = httpGet || https.get;
+        const req = get(url, function (res) {
+            const chunks = [];
+            res.on('data', chunk => chunks.push(chunk));
+            res.on('end', () => resolve(Buffer.concat(chunks).toString()));
+        });
+        req.setTimeout(5000, function () {
+            console.log('WARNING - deezer - Request timeout after 5 seconds');
+            req.destroy();
+            resolve('');
+        });
+        req.on('error', function (e) {
+            console.log('ERROR - deezer - error calling GET api.deezer.com - ' + e.message);
+            resolve('');
+        });
+    });
 }
 
 //
@@ -316,6 +400,11 @@ if (!module.exports.Start) {
     // Test hooks (not used by production code)
     module.exports.__test = {
         ParseDeezerAlbumInfo,
+        BuildQuery,
+        CleanForSearch,
+        WordMatchScore,
+        ArtistMatches,
+        RankResults,
         setHttpGet: function(fn) { httpGet = fn; },
         setEnabled: function(enabled) { config.enabled = enabled; }
     };

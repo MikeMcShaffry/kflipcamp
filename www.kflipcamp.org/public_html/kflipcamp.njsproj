@@ -36,6 +36,8 @@
     <Content Include="ottoformat.js" />
     <Content Include="package-lock.json" />
     <Content Include="package.json" />
+    <Content Include="patch.tmp.js" />
+    <Content Include="probe.tmp.js" />
     <Content Include="public\desktop.css" />
     <Content Include="public\mobile.css" />
     <Content Include="public\event_calendar.css">
